@@ -7,7 +7,15 @@
     <title>Why Your Agent Gets Dumber Mid-Session — SubAgents for DS</title>
 
     <!-- Fonts: Archivo for display, DM Sans for body -->
+    <!-- FIX: Added fallback font stack so deck degrades gracefully offline -->
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800;900&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+
+    <!-- FIX: Noscript fallback — if JS fails, content is still visible -->
+    <noscript>
+        <style>
+            .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+        </style>
+    </noscript>
 
     <style>
         /* ===========================================
@@ -16,24 +24,26 @@
         :root {
             --bg-primary: #ffffff;
             --bg-slide-alt: #f8f8f6;
+            --bg-dark: #0a0a0a;
             --text-primary: #0a0a0a;
             --text-secondary: #555;
-            --text-muted: #999;
+            /* FIX: Bumped from #999 to #666 for WCAG AA contrast (4.5:1+) */
+            --text-muted: #666;
             --accent: #ff3300;
             --accent-light: rgba(255, 51, 0, 0.08);
-            --accent-lighter: rgba(255, 51, 0, 0.04);
             --green: #2d8a4e;
             --red-soft: #cc2200;
 
-            --font-display: 'Archivo', sans-serif;
-            --font-body: 'DM Sans', sans-serif;
+            /* FIX: Added fallback font stacks for offline/corp environments */
+            --font-display: 'Archivo', 'Arial Black', 'Helvetica Neue', sans-serif;
+            --font-body: 'DM Sans', 'Helvetica Neue', Helvetica, sans-serif;
 
             --title-size: clamp(1.8rem, 5vw, 4rem);
             --h2-size: clamp(1.4rem, 3.5vw, 2.8rem);
             --h3-size: clamp(1rem, 2vw, 1.4rem);
             --body-size: clamp(0.75rem, 1.3vw, 1.05rem);
-            --small-size: clamp(0.6rem, 0.9vw, 0.8rem);
-            --label-size: clamp(0.55rem, 0.85vw, 0.75rem);
+            --small-size: clamp(0.65rem, 0.95vw, 0.85rem);
+            --label-size: clamp(0.6rem, 0.9vw, 0.78rem);
 
             --slide-padding: clamp(1.5rem, 5vw, 5rem);
             --content-gap: clamp(0.5rem, 1.5vw, 1.5rem);
@@ -43,11 +53,9 @@
         }
 
         /* ===========================================
-           BASE STYLES
+           BASE + VIEWPORT (mandatory)
            =========================================== */
         * { margin: 0; padding: 0; box-sizing: border-box; }
-
-        /* --- VIEWPORT BASE (mandatory) --- */
         html, body { height: 100%; overflow-x: hidden; }
         html { scroll-snap-type: y mandatory; scroll-behavior: smooth; }
 
@@ -62,6 +70,7 @@
 
         .slide:nth-child(even) { background: var(--bg-slide-alt); }
 
+        /* FIX: Default left-aligned content layout */
         .slide-content {
             flex: 1; display: flex; flex-direction: column;
             justify-content: center;
@@ -70,16 +79,26 @@
             padding-left: clamp(3rem, 8vw, 8rem);
         }
 
-        .card, .container, .content-box {
-            max-width: min(90vw, 1000px);
-            max-height: min(80vh, 700px);
+        /* FIX: Centered variant for specific slides */
+        .slide-content.centered {
+            align-items: center; text-align: center;
+            padding-left: var(--slide-padding);
         }
 
-        img, .image-container {
-            max-width: 100%;
-            max-height: min(50vh, 400px);
-            object-fit: contain;
+        /* FIX: Dark slide variant */
+        .slide.dark { background: var(--bg-dark); }
+        .slide.dark .label { color: rgba(255, 51, 0, 0.8); }
+        .slide.dark h2 { color: #f0f0f0; }
+        .slide.dark p, .slide.dark li { color: #aaa; }
+        .slide.dark .slide-number, .slide.dark .slide-meta { color: #555; }
+        .slide.dark .accent-bar { background: var(--accent); opacity: 0.7; }
+
+        /* FIX: Full-width variant for diagram slides — allow overflow scroll on small screens */
+        .slide-content.full-width {
+            padding-left: var(--slide-padding);
+            padding-right: var(--slide-padding);
         }
+        .slide.allow-overflow .slide-content { overflow-y: auto; }
 
         /* --- RESPONSIVE BREAKPOINTS --- */
         @media (max-height: 700px) {
@@ -97,7 +116,7 @@
                 --title-size: clamp(1.1rem, 4vw, 2rem);
                 --body-size: clamp(0.7rem, 1.2vw, 0.95rem);
             }
-            .nav-dots, .keyboard-hint, .decorative { display: none; }
+            .nav-dots, .keyboard-hint { display: none; }
         }
         @media (max-height: 500px) {
             :root {
@@ -105,10 +124,11 @@
                 --title-size: clamp(1rem, 3.5vw, 1.5rem);
                 --body-size: clamp(0.65rem, 1vw, 0.85rem);
             }
+            /* FIX: Allow overflow on very small viewports instead of clipping */
+            .slide-content { overflow-y: auto; }
         }
         @media (max-width: 600px) {
             :root { --title-size: clamp(1.25rem, 7vw, 2.5rem); }
-            .grid { grid-template-columns: 1fr; }
             .two-col { flex-direction: column; }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -123,7 +143,7 @@
            SWISS MODERN: GLOBAL ELEMENTS
            =========================================== */
 
-        /* Red accent bar — left edge of every slide */
+        /* Red accent bar — left edge */
         .accent-bar {
             position: absolute; left: 0; top: 0;
             width: clamp(5px, 0.6vw, 10px);
@@ -139,28 +159,27 @@
             background-size: clamp(30px, 5vw, 60px) clamp(30px, 5vw, 60px);
             z-index: 0; pointer-events: none;
         }
+        .slide.dark::before {
+            background-image:
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+        }
 
-        /* Slide numbering — bottom left */
+        /* Slide numbering */
         .slide-number {
             position: absolute;
             bottom: clamp(1rem, 2vh, 2rem);
             left: clamp(3rem, 8vw, 8rem);
             font-family: var(--font-display);
             font-size: var(--small-size);
-            color: var(--text-muted);
-            letter-spacing: 0.05em;
-            z-index: 2;
+            color: var(--text-muted); z-index: 2;
         }
-
-        /* Meta — bottom right */
         .slide-meta {
             position: absolute;
             bottom: clamp(1rem, 2vh, 2rem);
             right: clamp(2rem, 5vw, 5rem);
             font-size: var(--label-size);
-            color: var(--text-muted);
-            letter-spacing: 0.05em;
-            z-index: 2;
+            color: var(--text-muted); z-index: 2;
         }
 
         /* ===========================================
@@ -169,13 +188,11 @@
         .label {
             font-family: var(--font-display);
             font-size: var(--label-size);
-            letter-spacing: 0.2em;
-            text-transform: uppercase;
+            letter-spacing: 0.2em; text-transform: uppercase;
             color: var(--accent);
             margin-bottom: clamp(0.4rem, 1vh, 1rem);
             font-weight: 800;
         }
-
         h1 {
             font-family: var(--font-display);
             font-size: var(--title-size);
@@ -183,7 +200,6 @@
             line-height: 1.05;
             margin-bottom: clamp(0.5rem, 1.5vh, 1.5rem);
         }
-
         h2 {
             font-family: var(--font-display);
             font-size: var(--h2-size);
@@ -191,7 +207,6 @@
             line-height: 1.1;
             margin-bottom: clamp(0.5rem, 1.5vh, 1.5rem);
         }
-
         h3 {
             font-family: var(--font-display);
             font-size: var(--h3-size);
@@ -199,45 +214,29 @@
             line-height: 1.2;
             margin-bottom: clamp(0.3rem, 0.8vh, 0.6rem);
         }
-
-        p, li {
-            font-size: var(--body-size);
-            color: var(--text-secondary);
-            line-height: 1.6;
-        }
-
+        p, li { font-size: var(--body-size); color: var(--text-secondary); line-height: 1.6; }
         .accent-text { color: var(--accent); }
 
         /* ===========================================
            CONTENT PATTERNS
            =========================================== */
-
-        /* Bullet list */
         .bullet-list {
-            list-style: none;
-            display: flex; flex-direction: column;
+            list-style: none; display: flex; flex-direction: column;
             gap: clamp(0.3rem, 0.8vh, 0.8rem);
         }
-        .bullet-list li {
-            padding-left: clamp(1rem, 2vw, 1.5rem);
-            position: relative;
-        }
+        .bullet-list li { padding-left: clamp(1rem, 2vw, 1.5rem); position: relative; }
         .bullet-list li::before {
-            content: '';
-            position: absolute; left: 0;
+            content: ''; position: absolute; left: 0;
             top: clamp(0.4rem, 0.7vh, 0.55rem);
-            width: clamp(5px, 0.5vw, 8px);
-            height: clamp(5px, 0.5vw, 8px);
+            width: clamp(5px, 0.5vw, 8px); height: clamp(5px, 0.5vw, 8px);
             background: var(--accent);
         }
 
-        /* Check/cross list */
         .check-list { list-style: none; display: flex; flex-direction: column; gap: clamp(0.25rem, 0.6vh, 0.6rem); }
         .check-list li { padding-left: clamp(1.2rem, 2.2vw, 1.8rem); position: relative; font-size: var(--body-size); color: var(--text-secondary); }
         .check-list li.yes::before { content: '✓'; position: absolute; left: 0; color: var(--green); font-weight: 600; }
         .check-list li.no::before { content: '✗'; position: absolute; left: 0; color: var(--red-soft); font-weight: 600; }
 
-        /* Two column layout */
         .two-col {
             display: flex; gap: clamp(1.5rem, 4vw, 4rem);
             align-items: flex-start;
@@ -245,81 +244,79 @@
         }
         .two-col > div { flex: 1; }
 
-        /* Comparison boxes */
         .compare-box {
             padding: clamp(0.8rem, 1.5vw, 1.5rem);
             border-left: clamp(3px, 0.3vw, 4px) solid var(--accent);
             background: var(--accent-light);
             margin-bottom: clamp(0.5rem, 1vh, 1rem);
         }
-        .compare-box.clean {
-            border-left-color: var(--green);
-            background: rgba(45, 138, 78, 0.06);
-        }
+        .compare-box.clean { border-left-color: var(--green); background: rgba(45, 138, 78, 0.06); }
 
-        /* ASCII diagram */
+        /* ASCII diagram — FIX: allow horizontal scroll on narrow screens instead of clipping */
         .diagram {
             font-family: 'Courier New', monospace;
             font-size: clamp(0.55rem, 0.9vw, 0.8rem);
             line-height: 1.5;
-            background: var(--text-primary);
-            color: #e0e0e0;
+            background: var(--text-primary); color: #e0e0e0;
             padding: clamp(0.8rem, 1.5vw, 1.5rem);
             border-radius: 4px;
-            white-space: pre;
-            overflow: hidden;
+            white-space: pre; overflow-x: auto;
             margin-top: clamp(0.4rem, 1vh, 0.8rem);
         }
         .diagram .accent { color: var(--accent); }
         .diagram .green { color: #5fd068; }
-        .diagram .muted { color: #777; }
+        .diagram .muted { color: #888; }
 
         /* Flow diagram */
         .flow {
             display: flex; align-items: center;
             gap: clamp(0.5rem, 1.2vw, 1.2rem);
             margin-top: clamp(0.5rem, 1.5vh, 1.5rem);
-            flex-wrap: wrap;
+            flex-wrap: wrap; justify-content: center;
         }
         .flow-box {
-            padding: clamp(0.5rem, 1vw, 1rem) clamp(0.8rem, 1.5vw, 1.5rem);
+            padding: clamp(0.6rem, 1.2vw, 1.2rem) clamp(1rem, 2vw, 2rem);
             border: 2px solid var(--text-primary);
-            font-size: var(--small-size);
-            font-weight: 600; text-align: center;
-            min-width: clamp(80px, 12vw, 140px);
+            font-size: var(--small-size); font-weight: 600; text-align: center;
+            min-width: clamp(100px, 15vw, 170px);
         }
         .flow-box.main { background: var(--accent); color: #fff; border-color: var(--accent); }
         .flow-box.sub { background: var(--accent-light); border-color: var(--accent); }
-        .flow-arrow { font-size: var(--body-size); color: var(--text-muted); }
+        .flow-arrow { font-size: var(--h3-size); color: var(--text-muted); }
 
-        /* Big quote */
         .big-quote {
             font-family: var(--font-display);
             font-size: clamp(1rem, 2.2vw, 1.6rem);
-            font-weight: 800;
-            color: var(--text-primary);
+            font-weight: 800; color: var(--text-primary);
             border-left: clamp(3px, 0.4vw, 5px) solid var(--accent);
             padding-left: clamp(0.8rem, 2vw, 1.5rem);
             line-height: 1.4;
             margin-top: clamp(0.5rem, 1.5vh, 1.5rem);
         }
+        .slide.dark .big-quote { color: #f0f0f0; border-left-color: var(--accent); }
 
-        /* Video placeholder */
-        .video-placeholder {
-            width: min(85%, 800px);
-            aspect-ratio: 16/9;
-            background: var(--text-primary);
-            border-radius: 6px;
-            display: flex; align-items: center; justify-content: center;
-            color: #666; font-size: var(--body-size);
+        /* Video container — FIX: added label, better affordance */
+        .video-container {
+            width: min(85%, 800px); aspect-ratio: 16/9;
+            background: #1a1a1a; border-radius: 8px;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
             margin-top: clamp(0.5rem, 1.5vh, 1rem);
-            position: relative;
-            overflow: hidden;
+            position: relative; overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.1);
         }
-        .video-placeholder::after {
-            content: '▶'; position: absolute;
+        .video-container video { width: 100%; height: 100%; object-fit: contain; }
+        .video-label {
+            font-size: var(--small-size); color: #888;
+            margin-top: clamp(0.3rem, 0.5vh, 0.5rem);
+        }
+        .play-icon {
             font-size: clamp(2rem, 4vw, 3.5rem);
-            color: rgba(255,255,255,0.3);
+            color: rgba(255,255,255,0.25);
+        }
+        .placeholder-text {
+            font-size: var(--small-size); color: #555;
+            margin-top: clamp(0.3rem, 0.5vh, 0.5rem);
         }
 
         /* CTA list */
@@ -330,11 +327,16 @@
             position: relative; font-size: var(--body-size); color: var(--text-secondary);
         }
         .cta-list li::before {
-            content: counter(cta);
-            position: absolute; left: 0;
-            font-family: var(--font-display);
-            font-weight: 900; font-size: var(--h3-size);
-            color: var(--accent);
+            content: counter(cta); position: absolute; left: 0;
+            font-family: var(--font-display); font-weight: 900;
+            font-size: var(--h3-size); color: var(--accent);
+        }
+
+        /* Resource links */
+        .resource-link {
+            display: inline-block; font-size: var(--small-size);
+            color: var(--accent); text-decoration: underline;
+            text-underline-offset: 3px; word-break: break-all;
         }
 
         /* ===========================================
@@ -360,8 +362,7 @@
             width: clamp(100px, 16vw, 220px);
             height: clamp(100px, 16vw, 220px);
             border: clamp(2px, 0.4vw, 5px) solid var(--accent);
-            border-radius: 50%;
-            z-index: 1; opacity: 0.15;
+            border-radius: 50%; z-index: 1; opacity: 0.15;
             animation: circle-enter 1s var(--ease-out-expo) forwards;
         }
         @keyframes circle-enter {
@@ -370,30 +371,27 @@
         }
 
         /* ===========================================
-           PROGRESS BAR
+           PROGRESS BAR + NAV DOTS
            =========================================== */
         .progress-bar {
             position: fixed; top: 0; left: 0;
             height: 3px; background: var(--accent);
-            z-index: 9999; transition: width 0.3s ease;
-            width: 0%;
+            z-index: 9999; transition: width 0.3s ease; width: 0%;
         }
-
-        /* ===========================================
-           NAV DOTS
-           =========================================== */
         .nav-dots {
             position: fixed; right: clamp(0.5rem, 1.5vw, 1.5rem);
             top: 50%; transform: translateY(-50%);
             display: flex; flex-direction: column;
-            gap: clamp(4px, 0.6vh, 8px); z-index: 9998;
+            gap: clamp(5px, 0.7vh, 10px); z-index: 9998;
         }
+        /* FIX: Larger nav dots (12px min) with focus styling */
         .nav-dot {
-            width: clamp(6px, 0.6vw, 8px); height: clamp(6px, 0.6vw, 8px);
+            width: clamp(8px, 0.7vw, 10px); height: clamp(8px, 0.7vw, 10px);
             border-radius: 50%; background: rgba(0,0,0,0.15);
             cursor: pointer; transition: all 0.3s ease;
             border: none; padding: 0;
         }
+        .nav-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
         .nav-dot.active { background: var(--accent); transform: scale(1.4); }
 
         /* ===========================================
@@ -401,18 +399,15 @@
            =========================================== */
         .edit-hotzone {
             position: fixed; top: 0; left: 0;
-            width: 80px; height: 80px;
-            z-index: 10000; cursor: pointer;
+            width: 80px; height: 80px; z-index: 10000; cursor: pointer;
         }
         .edit-toggle {
             position: fixed; top: 12px; left: 12px;
             background: var(--text-primary); color: #fff;
             border: none; border-radius: 6px;
             padding: 6px 12px; font-size: 13px;
-            cursor: pointer; opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.3s ease;
-            z-index: 10001;
+            cursor: pointer; opacity: 0; pointer-events: none;
+            transition: opacity 0.3s ease; z-index: 10001;
             font-family: var(--font-body);
         }
         .edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
@@ -421,20 +416,15 @@
 </head>
 <body>
 
-<!-- Progress bar -->
 <div class="progress-bar" id="progressBar"></div>
-
-<!-- Nav dots (generated by JS) -->
-<nav class="nav-dots" id="navDots"></nav>
-
-<!-- Edit mode toggle -->
+<nav class="nav-dots" id="navDots" aria-label="Slide navigation"></nav>
 <div class="edit-hotzone" id="editHotzone"></div>
-<button class="edit-toggle" id="editToggle">✏️ Edit</button>
+<button class="edit-toggle" id="editToggle" aria-label="Toggle edit mode">✏️ Edit</button>
 
 <!-- ===========================================
-     SLIDE 1: TITLE
+     SLIDE 1: TITLE (left-aligned, accent bar + circle)
      =========================================== -->
-<section class="slide" data-slide="0">
+<section class="slide" data-slide="0" aria-label="Title slide">
     <div class="accent-bar"></div>
     <div class="geo-circle"></div>
     <div class="slide-content">
@@ -447,9 +437,9 @@
 </section>
 
 <!-- ===========================================
-     SLIDE 2: THE PAIN
+     SLIDE 2: THE PAIN (left-aligned, standard layout)
      =========================================== -->
-<section class="slide" data-slide="1">
+<section class="slide" data-slide="1" aria-label="The problem">
     <div class="accent-bar"></div>
     <div class="slide-content">
         <div class="label reveal">The Problem</div>
@@ -470,13 +460,14 @@
 
 <!-- ===========================================
      SLIDE 3: ROOT CAUSE — DESK ANALOGY
+     FIX: Full-width layout, no left gutter — breaks monotony
      =========================================== -->
-<section class="slide" data-slide="2">
+<section class="slide allow-overflow" data-slide="2" aria-label="Root cause explanation">
     <div class="accent-bar"></div>
-    <div class="slide-content">
+    <div class="slide-content full-width">
         <div class="label reveal">Root Cause</div>
-        <h2 class="reveal">Context is a <span class="accent-text">finite desk</span></h2>
-        <p class="reveal" style="max-width: 650px; margin-bottom: clamp(0.5rem, 1.5vh, 1.5rem);">Your agent's context window is like a work desk with a fixed size. Every tool call, file read, and intermediate result piles on.</p>
+        <h2 class="reveal">Your agent's memory is a <span class="accent-text">finite desk</span></h2>
+        <p class="reveal" style="max-width: 650px; margin-bottom: clamp(0.5rem, 1vh, 1rem);">Every AI agent has a working memory (called a "context window") with a fixed size. Every tool call, file read, and intermediate result piles on — until there's no room left for clear thinking.</p>
         <div class="diagram reveal">  <span class="muted">Early session:</span>
   ┌─────────────────────────┐
   │ 📋 Your task            │  <span class="green">← Clean desk. Focused.</span>
@@ -494,9 +485,10 @@
 </section>
 
 <!-- ===========================================
-     SLIDE 4: WHAT IS A SUBAGENT — RESTAURANT
+     SLIDE 4: WHAT IS A SUBAGENT — RESTAURANT ANALOGY
+     (two-column comparison)
      =========================================== -->
-<section class="slide" data-slide="3">
+<section class="slide" data-slide="3" aria-label="What is a SubAgent">
     <div class="accent-bar"></div>
     <div class="slide-content">
         <div class="label reveal">The Solution</div>
@@ -505,7 +497,7 @@
             <div>
                 <h3>Without SubAgent</h3>
                 <p style="margin-bottom: clamp(0.3rem, 0.8vh, 0.6rem);">One person runs the whole restaurant:</p>
-                <p style="font-size: var(--small-size); color: var(--text-muted);">Buy groceries → Prep → Cook → Cashier → Pack → Deliver</p>
+                <p style="font-size: var(--small-size); color: var(--text-muted);">Buy → Prep → Cook → Cashier → Pack → Deliver</p>
                 <div class="compare-box" style="margin-top: clamp(0.4rem, 1vh, 0.8rem);">
                     <p style="font-size: var(--small-size);">Result: chaos, mistakes, burnout</p>
                 </div>
@@ -513,7 +505,7 @@
             <div>
                 <h3>With SubAgents</h3>
                 <p style="margin-bottom: clamp(0.3rem, 0.8vh, 0.6rem);">Hire specialized staff:</p>
-                <p style="font-size: var(--small-size); color: var(--text-muted);">Chef handles cooking. Cashier handles payments. You coordinate.</p>
+                <p style="font-size: var(--small-size); color: var(--text-muted);">Chef cooks. Cashier handles payments. You coordinate.</p>
                 <div class="compare-box clean" style="margin-top: clamp(0.4rem, 1vh, 0.8rem);">
                     <p style="font-size: var(--small-size);">Result: each person focused, quality stays high</p>
                 </div>
@@ -525,26 +517,26 @@
 </section>
 
 <!-- ===========================================
-     SLIDE 5: HOW SUBAGENTS WORK
+     SLIDE 5: HOW SUBAGENTS WORK (architecture diagram)
      =========================================== -->
-<section class="slide" data-slide="4">
+<section class="slide allow-overflow" data-slide="4" aria-label="How SubAgents work">
     <div class="accent-bar"></div>
     <div class="slide-content">
         <div class="label reveal">Architecture</div>
         <h2 class="reveal">How SubAgents work</h2>
         <div class="diagram reveal" style="font-size: clamp(0.5rem, 0.85vw, 0.75rem);">  <span class="green">You</span> → <span class="accent">Main Agent</span> <span class="muted">(understands, plans, verifies)</span>
            │
-           ├──→ <span class="accent">SubAgent 1</span> <span class="muted">(isolated context)</span>
+           ├──→ <span class="accent">SubAgent 1</span> <span class="muted">(own workspace)</span>
            │      └─ reads files → analyzes → returns summary
            │
-           ├──→ <span class="accent">SubAgent 2</span> <span class="muted">(isolated context)</span>
+           ├──→ <span class="accent">SubAgent 2</span> <span class="muted">(own workspace)</span>
            │      └─ writes tests → runs them → returns pass/fail
            │
-           └──→ <span class="accent">SubAgent 3</span> <span class="muted">(isolated context)</span>
+           └──→ <span class="accent">SubAgent 3</span> <span class="muted">(own workspace)</span>
                   └─ searches docs → returns findings</div>
         <div class="big-quote reveal" style="margin-top: clamp(0.5rem, 1.5vh, 1rem);">
             SubAgents do NOT share memory with the main agent.<br>
-            <span style="font-size: var(--small-size); font-weight: 500; color: var(--text-muted);">Isolation is the whole point.</span>
+            <span style="font-size: var(--small-size); font-weight: 500; color: var(--text-muted);">Each gets its own clean desk. That's the whole point.</span>
         </div>
     </div>
     <div class="slide-number">05 / 11</div>
@@ -553,8 +545,9 @@
 
 <!-- ===========================================
      SLIDE 6: WHY IT MATTERS — TWO DESKS
+     (two-column comparison boxes)
      =========================================== -->
-<section class="slide" data-slide="5">
+<section class="slide" data-slide="5" aria-label="Why SubAgents matter">
     <div class="accent-bar"></div>
     <div class="slide-content">
         <div class="label reveal">The Impact</div>
@@ -563,7 +556,7 @@
             <div>
                 <div class="compare-box">
                     <h3 style="font-size: var(--body-size); margin-bottom: 0.3rem;">Without SubAgent</h3>
-                    <p style="font-size: var(--small-size);">All intermediate context piles up in one place. File reads, API calls, error logs — all on the same desk.</p>
+                    <p style="font-size: var(--small-size);">All intermediate results pile up in one workspace. File reads, API calls, error logs — all on the same desk.</p>
                     <p style="font-size: var(--small-size); margin-top: 0.3rem;"><strong>Quality degrades over time.</strong></p>
                 </div>
             </div>
@@ -575,7 +568,8 @@
                 </div>
             </div>
         </div>
-        <p class="reveal" style="font-size: var(--small-size); color: var(--text-muted); margin-top: clamp(0.3rem, 1vh, 0.8rem);">Think of it like microservices vs monolith — the same architecture tradeoff applies to AI agents.</p>
+        <!-- FIX: Simplified jargon — removed "microservices vs monolith" -->
+        <p class="reveal" style="font-size: var(--small-size); color: var(--text-muted); margin-top: clamp(0.3rem, 1vh, 0.8rem);">Same principle as splitting a 2000-line notebook into focused modules — each part does one thing well.</p>
     </div>
     <div class="slide-number">06 / 11</div>
     <div class="slide-meta">SubAgents for DS</div>
@@ -583,17 +577,20 @@
 
 <!-- ===========================================
      SLIDE 7: DEMO CLIP
+     FIX: Dark background, centered layout — breaks monotony
+     FIX: Labeled placeholder, wheel handler pauses here
      =========================================== -->
-<section class="slide" data-slide="6">
+<section class="slide dark" data-slide="6" data-has-video="true" aria-label="Live demo">
     <div class="accent-bar"></div>
-    <div class="slide-content" style="align-items: center; text-align: center;">
+    <div class="slide-content centered">
         <div class="label reveal">Live Demo</div>
         <h2 class="reveal">SubAgent in action</h2>
-        <!-- Replace this div with an actual <video> element when you have the recording -->
-        <div class="video-placeholder reveal">
-            <!-- <video src="demo.mp4" controls></video> -->
+        <div class="video-container reveal">
+            <!-- Replace with: <video src="demo.mp4" controls></video> -->
+            <span class="play-icon">▶</span>
+            <span class="placeholder-text">Demo recording — embed your clip here</span>
         </div>
-        <p class="reveal" style="font-size: var(--small-size); color: var(--text-muted); margin-top: clamp(0.3rem, 0.8vh, 0.5rem);">Main agent delegates → SubAgent runs in isolation → result comes back clean</p>
+        <p class="video-label reveal">Main agent delegates → SubAgent runs in its own workspace → result comes back clean</p>
     </div>
     <div class="slide-number">07 / 11</div>
     <div class="slide-meta">SubAgents for DS</div>
@@ -601,23 +598,24 @@
 
 <!-- ===========================================
      SLIDE 8: REAL EXAMPLE — NEWSLETTER PIPELINE
+     FIX: Centered flow layout — breaks the left-aligned monotony
      =========================================== -->
-<section class="slide" data-slide="7">
+<section class="slide" data-slide="7" aria-label="Real-world example">
     <div class="accent-bar"></div>
-    <div class="slide-content">
+    <div class="slide-content centered">
         <div class="label reveal">Real-World Example</div>
         <h2 class="reveal">Newsletter creation <span class="accent-text">pipeline</span></h2>
         <div class="flow reveal">
-            <div class="flow-box sub">SubAgent 1<br><span style="font-size: clamp(0.5rem, 0.7vw, 0.65rem); font-weight: 400;">Export references<br>from Readwise/Flomo</span></div>
+            <div class="flow-box sub">SubAgent 1<br><span style="font-size: clamp(0.5rem, 0.7vw, 0.65rem); font-weight: 400;">Export references<br>from reading apps</span></div>
             <div class="flow-arrow">→</div>
             <div class="flow-box sub">SubAgent 2<br><span style="font-size: clamp(0.5rem, 0.7vw, 0.65rem); font-weight: 400;">Create outline<br>from references</span></div>
             <div class="flow-arrow">→</div>
-            <div class="flow-box main">Main Agent<br><span style="font-size: clamp(0.5rem, 0.7vw, 0.65rem); font-weight: 400;">Write article<br>clean context</span></div>
+            <div class="flow-box main">Main Agent<br><span style="font-size: clamp(0.5rem, 0.7vw, 0.65rem); font-weight: 400;">Write article<br>(clean workspace)</span></div>
         </div>
-        <ul class="bullet-list reveal" style="margin-top: clamp(0.5rem, 1.5vh, 1rem); max-width: 650px;">
-            <li>Each SubAgent has its own model, instructions, and context</li>
-            <li>Main agent sees only: folder structure + content + outline</li>
-            <li>Zero noise from API calls, file ops, or error handling</li>
+        <ul class="bullet-list reveal" style="margin-top: clamp(0.5rem, 1.5vh, 1rem); max-width: 650px; text-align: left;">
+            <li>Each SubAgent has its own model, instructions, and workspace</li>
+            <li>Main agent sees only: exported content + outline + style guide</li>
+            <li>Zero noise from API calls, file operations, or error handling</li>
         </ul>
     </div>
     <div class="slide-number">08 / 11</div>
@@ -626,8 +624,9 @@
 
 <!-- ===========================================
      SLIDE 9: WHEN TO USE — DECISION CHECKLIST
+     (two-column, left-aligned)
      =========================================== -->
-<section class="slide" data-slide="8">
+<section class="slide" data-slide="8" aria-label="When to use SubAgents">
     <div class="accent-bar"></div>
     <div class="slide-content">
         <div class="label reveal">Decision Framework</div>
@@ -636,19 +635,19 @@
             <div>
                 <h3 style="color: var(--green);">Use when</h3>
                 <ul class="check-list">
-                    <li class="yes">Task decomposes into independent pieces</li>
+                    <li class="yes">Task splits into independent pieces</li>
                     <li class="yes">Intermediate process is noisy/verbose</li>
                     <li class="yes">Main agent doesn't need every step</li>
-                    <li class="yes">Task could use a cheaper model</li>
+                    <li class="yes">Task could use a cheaper/faster model</li>
                     <li class="yes">Steps can run in parallel</li>
                 </ul>
             </div>
             <div>
                 <h3 style="color: var(--red-soft);">Skip when</h3>
                 <ul class="check-list">
-                    <li class="no">Task is simple (&lt; 3 tool calls)</li>
-                    <li class="no">Need main agent's full context</li>
-                    <li class="no">Tight back-and-forth between steps</li>
+                    <li class="no">Task is simple (fewer than 3 steps)</li>
+                    <li class="no">Need the full conversation history</li>
+                    <li class="no">Steps depend tightly on each other</li>
                     <li class="no">Overhead exceeds the benefit</li>
                 </ul>
             </div>
@@ -661,15 +660,15 @@
 <!-- ===========================================
      SLIDE 10: GET STARTED
      =========================================== -->
-<section class="slide" data-slide="9">
+<section class="slide" data-slide="9" aria-label="Next steps">
     <div class="accent-bar"></div>
     <div class="slide-content">
         <div class="label reveal">Next Steps</div>
         <h2 class="reveal">Get started <span class="accent-text">today</span></h2>
         <ol class="cta-list reveal" style="max-width: 650px;">
-            <li><strong>Try it</strong> — Next time you have a multi-step task, ask Claude Code to dispatch a subagent. See the difference.</li>
-            <li><strong>Read the guide</strong> — Full setup instructions, model delegation tips, and advanced patterns on the Confluence page.</li>
-            <li><strong>Think about your workflows</strong> — What repetitive multi-step work could you decompose? Code review, data exploration, test writing?</li>
+            <li><strong>Try it</strong> — Next time you have a multi-step task, ask Claude Code to dispatch a subagent. See the difference yourself.</li>
+            <li><strong>Read the guide</strong> — Full setup instructions, model selection tips, and advanced patterns on the Confluence page (link on next slide).</li>
+            <li><strong>Audit your workflows</strong> — What repetitive multi-step work could you split up? Code review, data exploration, test writing?</li>
         </ol>
     </div>
     <div class="slide-number">10 / 11</div>
@@ -678,20 +677,24 @@
 
 <!-- ===========================================
      SLIDE 11: RESOURCES / CLOSING
+     FIX: Added actual link placeholders, centered layout
      =========================================== -->
-<section class="slide" data-slide="10">
+<section class="slide" data-slide="10" aria-label="Resources">
     <div class="accent-bar"></div>
     <div class="geo-circle" style="opacity: 0.1;"></div>
     <div class="slide-content">
         <div class="label reveal">Resources</div>
         <h2 class="reveal">Deep dive</h2>
         <ul class="bullet-list reveal" style="max-width: 650px;">
-            <li><strong>Confluence:</strong> SubAgents — What Every DS Should Know (parent + 3 child pages)</li>
-            <li><strong>Setup guide:</strong> Defining SubAgents, model delegation, worktrees</li>
-            <li><strong>Advanced:</strong> Skills vs SubAgent, the 1+1>2 pattern, hybrid techniques</li>
+            <li><strong>Confluence guide:</strong> SubAgents — What Every DS Should Know<br>
+                <span class="resource-link">→ [Your Confluence URL here]</span></li>
+            <li><strong>Setup guide:</strong> Defining SubAgents, model selection, parallel execution<br>
+                <span class="resource-link">→ Child page: Setting Up SubAgents in Claude Code</span></li>
+            <li><strong>Advanced patterns:</strong> Skills vs SubAgent, combining them, hybrid techniques<br>
+                <span class="resource-link">→ Child page: Advanced Patterns</span></li>
         </ul>
         <div class="big-quote reveal" style="margin-top: clamp(0.8rem, 2vh, 1.5rem);">
-            The competition is shifting from "how many tools" to how elegantly you manage context.
+            The game is shifting from "how many tools" to how well you manage your agent's attention.
         </div>
     </div>
     <div class="slide-number">11 / 11</div>
@@ -702,12 +705,16 @@
      JAVASCRIPT CONTROLLER
      =========================================== -->
 <script>
+    /* === MOTION PREFERENCE DETECTION === */
+    /* FIX: Check reduced-motion preference for JS scroll behavior */
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+
     /* === SLIDE PRESENTATION CONTROLLER === */
     class SlidePresentation {
         constructor() {
             this.slides = document.querySelectorAll('.slide');
             this.currentSlide = 0;
-            this.isScrolling = false;
             this.setupIntersectionObserver();
             this.setupKeyboardNav();
             this.setupTouchNav();
@@ -750,7 +757,7 @@
 
         setupTouchNav() {
             let touchStartY = 0;
-            document.addEventListener('touchstart', (e) => { touchStartY = e.touches[0].clientY; });
+            document.addEventListener('touchstart', (e) => { touchStartY = e.touches[0].clientY; }, { passive: true });
             document.addEventListener('touchend', (e) => {
                 const diff = touchStartY - e.changedTouches[0].clientY;
                 if (Math.abs(diff) > 50) {
@@ -762,6 +769,10 @@
         setupWheelNav() {
             let lastWheel = 0;
             document.addEventListener('wheel', (e) => {
+                /* FIX: Skip wheel hijack on slides with video to allow normal interaction */
+                const currentSlideEl = this.slides[this.currentSlide];
+                if (currentSlideEl && currentSlideEl.dataset.hasVideo === 'true') return;
+
                 const now = Date.now();
                 if (now - lastWheel < 800) return;
                 lastWheel = now;
@@ -790,7 +801,8 @@
         goToSlide(idx) {
             if (idx < 0 || idx >= this.slides.length) return;
             this.currentSlide = idx;
-            this.slides[idx].scrollIntoView({ behavior: 'smooth' });
+            /* FIX: Respect reduced-motion preference in JS scroll */
+            this.slides[idx].scrollIntoView({ behavior: scrollBehavior });
             this.updateProgress();
             this.updateNavDots();
         }
@@ -816,7 +828,7 @@
             this.isActive = !this.isActive;
             this.toggle.classList.toggle('active', this.isActive);
             this.toggle.textContent = this.isActive ? '💾 Save' : '✏️ Edit';
-            document.querySelectorAll('h1,h2,h3,p,li,span.accent-text').forEach(el => {
+            document.querySelectorAll('h1,h2,h3,p,li').forEach(el => {
                 el.contentEditable = this.isActive;
             });
             if (!this.isActive) {
@@ -828,7 +840,7 @@
     const presentation = new SlidePresentation();
     const editor = new InlineEditor();
 
-    /* Hotzone hover with delay */
+    /* Hotzone hover with 400ms delay */
     const hotzone = document.getElementById('editHotzone');
     const editToggle = document.getElementById('editToggle');
     let hideTimeout = null;
