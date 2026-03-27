@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Style A: Swiss Modern</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800;900&family=Nunito:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #ffffff; }
+
+  .slide {
+    width: 100vw; height: 100vh; height: 100dvh;
+    overflow: hidden; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Nunito', sans-serif;
+    background: #ffffff;
+  }
+
+  /* Visible grid background */
+  .slide::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,0,0,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,0,0,0.04) 1px, transparent 1px);
+    background-size: clamp(30px, 5vw, 60px) clamp(30px, 5vw, 60px);
+    z-index: 0;
+  }
+
+  /* Red accent bar — left edge */
+  .accent-bar {
+    position: absolute;
+    left: 0; top: 0;
+    width: clamp(6px, 0.8vw, 12px);
+    height: 100%;
+    background: #ff3300;
+    z-index: 2;
+  }
+
+  /* Geometric accent — top right */
+  .geo-circle {
+    position: absolute;
+    top: clamp(-40px, -5vw, -80px);
+    right: clamp(-40px, -5vw, -80px);
+    width: clamp(120px, 20vw, 280px);
+    height: clamp(120px, 20vw, 280px);
+    border: clamp(3px, 0.5vw, 6px) solid #ff3300;
+    border-radius: 50%;
+    z-index: 1;
+    animation: spin-slow 30s linear infinite;
+  }
+
+  @keyframes spin-slow {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Content */
+  .content {
+    position: relative; z-index: 1;
+    padding: clamp(2rem, 6vw, 6rem);
+    padding-left: clamp(3rem, 8vw, 8rem);
+    max-width: 80%;
+  }
+
+  .label {
+    font-family: 'Archivo', sans-serif;
+    font-size: clamp(0.6rem, 1vw, 0.85rem);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #ff3300;
+    margin-bottom: clamp(0.5rem, 1.5vh, 1.5rem);
+    font-weight: 800;
+  }
+
+  h1 {
+    font-family: 'Archivo', sans-serif;
+    font-size: clamp(2rem, 6vw, 5rem);
+    font-weight: 900;
+    color: #0a0a0a;
+    line-height: 1.05;
+    margin-bottom: clamp(0.5rem, 2vh, 1.5rem);
+  }
+
+  h1 span {
+    color: #ff3300;
+  }
+
+  .subtitle {
+    font-size: clamp(0.9rem, 1.8vw, 1.4rem);
+    color: #555;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  /* Bottom bar */
+  .bottom-bar {
+    position: absolute;
+    bottom: clamp(1.5rem, 3vh, 3rem);
+    left: clamp(3rem, 8vw, 8rem);
+    right: clamp(2rem, 6vw, 6rem);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 2;
+  }
+
+  .bottom-bar span {
+    font-size: clamp(0.6rem, 0.9vw, 0.8rem);
+    color: #999;
+    letter-spacing: 0.05em;
+  }
+
+  /* Animations */
+  .content { animation: slide-up 0.8s ease-out; }
+  .accent-bar { animation: bar-grow 0.6s ease-out; }
+
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes bar-grow {
+    from { height: 0; }
+    to { height: 100%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.2s !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="slide">
+  <div class="accent-bar"></div>
+  <div class="geo-circle"></div>
+  <div class="content">
+    <div class="label">Internal Knowledge Share</div>
+    <h1>Why Your Agent Gets <span>Dumber</span> Mid-Session</h1>
+    <p class="subtitle">Understanding SubAgents — the architectural fix for context overload</p>
+  </div>
+  <div class="bottom-bar">
+    <span>Data Science Team</span>
+    <span>2026</span>
+  </div>
+</div>
+</body>
+</html>

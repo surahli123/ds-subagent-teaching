@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <title>Why Your Agent Gets Dumber Mid-Session — SubAgents for DS</title>
+
+    <!-- Fonts: Archivo for display, DM Sans for body -->
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800;900&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+
+    <style>
+        /* ===========================================
+           CSS CUSTOM PROPERTIES (SWISS MODERN THEME)
+           =========================================== */
+        :root {
+            --bg-primary: #ffffff;
+            --bg-slide-alt: #f8f8f6;
+            --text-primary: #0a0a0a;
+            --text-secondary: #555;
+            --text-muted: #999;
+            --accent: #ff3300;
+            --accent-light: rgba(255, 51, 0, 0.08);
+            --accent-lighter: rgba(255, 51, 0, 0.04);
+            --green: #2d8a4e;
+            --red-soft: #cc2200;
+
+            --font-display: 'Archivo', sans-serif;
+            --font-body: 'DM Sans', sans-serif;
+
+            --title-size: clamp(1.8rem, 5vw, 4rem);
+            --h2-size: clamp(1.4rem, 3.5vw, 2.8rem);
+            --h3-size: clamp(1rem, 2vw, 1.4rem);
+            --body-size: clamp(0.75rem, 1.3vw, 1.05rem);
+            --small-size: clamp(0.6rem, 0.9vw, 0.8rem);
+            --label-size: clamp(0.55rem, 0.85vw, 0.75rem);
+
+            --slide-padding: clamp(1.5rem, 5vw, 5rem);
+            --content-gap: clamp(0.5rem, 1.5vw, 1.5rem);
+
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+            --duration-normal: 0.6s;
+        }
+
+        /* ===========================================
+           BASE STYLES
+           =========================================== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        /* --- VIEWPORT BASE (mandatory) --- */
+        html, body { height: 100%; overflow-x: hidden; }
+        html { scroll-snap-type: y mandatory; scroll-behavior: smooth; }
+
+        .slide {
+            width: 100vw; height: 100vh; height: 100dvh;
+            overflow: hidden; scroll-snap-align: start;
+            display: flex; flex-direction: column;
+            position: relative;
+            font-family: var(--font-body);
+            background: var(--bg-primary);
+        }
+
+        .slide:nth-child(even) { background: var(--bg-slide-alt); }
+
+        .slide-content {
+            flex: 1; display: flex; flex-direction: column;
+            justify-content: center;
+            max-height: 100%; overflow: hidden;
+            padding: var(--slide-padding);
+            padding-left: clamp(3rem, 8vw, 8rem);
+        }
+
+        .card, .container, .content-box {
+            max-width: min(90vw, 1000px);
+            max-height: min(80vh, 700px);
+        }
+
+        img, .image-container {
+            max-width: 100%;
+            max-height: min(50vh, 400px);
+            object-fit: contain;
+        }
+
+        /* --- RESPONSIVE BREAKPOINTS --- */
+        @media (max-height: 700px) {
+            :root {
+                --slide-padding: clamp(0.75rem, 3vw, 2rem);
+                --content-gap: clamp(0.4rem, 1.5vw, 1rem);
+                --title-size: clamp(1.4rem, 4.5vw, 2.5rem);
+                --h2-size: clamp(1.1rem, 3vw, 1.75rem);
+            }
+        }
+        @media (max-height: 600px) {
+            :root {
+                --slide-padding: clamp(0.5rem, 2.5vw, 1.5rem);
+                --content-gap: clamp(0.3rem, 1vw, 0.75rem);
+                --title-size: clamp(1.1rem, 4vw, 2rem);
+                --body-size: clamp(0.7rem, 1.2vw, 0.95rem);
+            }
+            .nav-dots, .keyboard-hint, .decorative { display: none; }
+        }
+        @media (max-height: 500px) {
+            :root {
+                --slide-padding: clamp(0.4rem, 2vw, 1rem);
+                --title-size: clamp(1rem, 3.5vw, 1.5rem);
+                --body-size: clamp(0.65rem, 1vw, 0.85rem);
+            }
+        }
+        @media (max-width: 600px) {
+            :root { --title-size: clamp(1.25rem, 7vw, 2.5rem); }
+            .grid { grid-template-columns: 1fr; }
+            .two-col { flex-direction: column; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.2s !important;
+            }
+            html { scroll-behavior: auto; }
+        }
+
+        /* ===========================================
+           SWISS MODERN: GLOBAL ELEMENTS
+           =========================================== */
+
+        /* Red accent bar — left edge of every slide */
+        .accent-bar {
+            position: absolute; left: 0; top: 0;
+            width: clamp(5px, 0.6vw, 10px);
+            height: 100%; background: var(--accent); z-index: 2;
+        }
+
+        /* Grid background */
+        .slide::before {
+            content: ''; position: absolute; inset: 0;
+            background-image:
+                linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px);
+            background-size: clamp(30px, 5vw, 60px) clamp(30px, 5vw, 60px);
+            z-index: 0; pointer-events: none;
+        }
+
+        /* Slide numbering — bottom left */
+        .slide-number {
+            position: absolute;
+            bottom: clamp(1rem, 2vh, 2rem);
+            left: clamp(3rem, 8vw, 8rem);
+            font-family: var(--font-display);
+            font-size: var(--small-size);
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+            z-index: 2;
+        }
+
+        /* Meta — bottom right */
+        .slide-meta {
+            position: absolute;
+            bottom: clamp(1rem, 2vh, 2rem);
+            right: clamp(2rem, 5vw, 5rem);
+            font-size: var(--label-size);
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+            z-index: 2;
+        }
+
+        /* ===========================================
+           TYPOGRAPHY
+           =========================================== */
+        .label {
+            font-family: var(--font-display);
+            font-size: var(--label-size);
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: clamp(0.4rem, 1vh, 1rem);
+            font-weight: 800;
+        }
+
+        h1 {
+            font-family: var(--font-display);
+            font-size: var(--title-size);
+            font-weight: 900; color: var(--text-primary);
+            line-height: 1.05;
+            margin-bottom: clamp(0.5rem, 1.5vh, 1.5rem);
+        }
+
+        h2 {
+            font-family: var(--font-display);
+            font-size: var(--h2-size);
+            font-weight: 800; color: var(--text-primary);
+            line-height: 1.1;
+            margin-bottom: clamp(0.5rem, 1.5vh, 1.5rem);
+        }
+
+        h3 {
+            font-family: var(--font-display);
+            font-size: var(--h3-size);
+            font-weight: 800; color: var(--text-primary);
+            line-height: 1.2;
+            margin-bottom: clamp(0.3rem, 0.8vh, 0.6rem);
+        }
+
+        p, li {
+            font-size: var(--body-size);
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .accent-text { color: var(--accent); }
+
+        /* ===========================================
+           CONTENT PATTERNS
+           =========================================== */
+
+        /* Bullet list */
+        .bullet-list {
+            list-style: none;
+            display: flex; flex-direction: column;
+            gap: clamp(0.3rem, 0.8vh, 0.8rem);
+        }
+        .bullet-list li {
+            padding-left: clamp(1rem, 2vw, 1.5rem);
+            position: relative;
+        }
+        .bullet-list li::before {
+            content: '';
+            position: absolute; left: 0;
+            top: clamp(0.4rem, 0.7vh, 0.55rem);
+            width: clamp(5px, 0.5vw, 8px);
+            height: clamp(5px, 0.5vw, 8px);
+            background: var(--accent);
+        }
+
+        /* Check/cross list */
+        .check-list { list-style: none; display: flex; flex-direction: column; gap: clamp(0.25rem, 0.6vh, 0.6rem); }
+        .check-list li { padding-left: clamp(1.2rem, 2.2vw, 1.8rem); position: relative; font-size: var(--body-size); color: var(--text-secondary); }
+        .check-list li.yes::before { content: '✓'; position: absolute; left: 0; color: var(--green); font-weight: 600; }
+        .check-list li.no::before { content: '✗'; position: absolute; left: 0; color: var(--red-soft); font-weight: 600; }
+
+        /* Two column layout */
+        .two-col {
+            display: flex; gap: clamp(1.5rem, 4vw, 4rem);
+            align-items: flex-start;
+            margin-top: clamp(0.5rem, 1.5vh, 1.5rem);
+        }
+        .two-col > div { flex: 1; }
+
+        /* Comparison boxes */
+        .compare-box {
+            padding: clamp(0.8rem, 1.5vw, 1.5rem);
+            border-left: clamp(3px, 0.3vw, 4px) solid var(--accent);
+            background: var(--accent-light);
+            margin-bottom: clamp(0.5rem, 1vh, 1rem);
+        }
+        .compare-box.clean {
+            border-left-color: var(--green);
+            background: rgba(45, 138, 78, 0.06);
+        }
+
+        /* ASCII diagram */
+        .diagram {
+            font-family: 'Courier New', monospace;
+            font-size: clamp(0.55rem, 0.9vw, 0.8rem);
+            line-height: 1.5;
+            background: var(--text-primary);
+            color: #e0e0e0;
+            padding: clamp(0.8rem, 1.5vw, 1.5rem);
+            border-radius: 4px;
+            white-space: pre;
+            overflow: hidden;
+            margin-top: clamp(0.4rem, 1vh, 0.8rem);
+        }
+        .diagram .accent { color: var(--accent); }
+        .diagram .green { color: #5fd068; }
+        .diagram .muted { color: #777; }
+
+        /* Flow diagram */
+        .flow {
+            display: flex; align-items: center;
+            gap: clamp(0.5rem, 1.2vw, 1.2rem);
+            margin-top: clamp(0.5rem, 1.5vh, 1.5rem);
+            flex-wrap: wrap;
+        }
+        .flow-box {
+            padding: clamp(0.5rem, 1vw, 1rem) clamp(0.8rem, 1.5vw, 1.5rem);
+            border: 2px solid var(--text-primary);
+            font-size: var(--small-size);
+            font-weight: 600; text-align: center;
+            min-width: clamp(80px, 12vw, 140px);
+        }
+        .flow-box.main { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .flow-box.sub { background: var(--accent-light); border-color: var(--accent); }
+        .flow-arrow { font-size: var(--body-size); color: var(--text-muted); }
+
+        /* Big quote */
+        .big-quote {
+            font-family: var(--font-display);
+            font-size: clamp(1rem, 2.2vw, 1.6rem);
+            font-weight: 800;
+            color: var(--text-primary);
+            border-left: clamp(3px, 0.4vw, 5px) solid var(--accent);
+            padding-left: clamp(0.8rem, 2vw, 1.5rem);
+            line-height: 1.4;
+            margin-top: clamp(0.5rem, 1.5vh, 1.5rem);
+        }
+
+        /* Video placeholder */
+        .video-placeholder {
+            width: min(85%, 800px);
+            aspect-ratio: 16/9;
+            background: var(--text-primary);
+            border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+            color: #666; font-size: var(--body-size);
+            margin-top: clamp(0.5rem, 1.5vh, 1rem);
+            position: relative;
+            overflow: hidden;
+        }
+        .video-placeholder::after {
+            content: '▶'; position: absolute;
+            font-size: clamp(2rem, 4vw, 3.5rem);
+            color: rgba(255,255,255,0.3);
+        }
+
+        /* CTA list */
+        .cta-list { list-style: none; display: flex; flex-direction: column; gap: clamp(0.4rem, 1vh, 1rem); counter-reset: cta; }
+        .cta-list li {
+            counter-increment: cta;
+            padding-left: clamp(2rem, 3.5vw, 3rem);
+            position: relative; font-size: var(--body-size); color: var(--text-secondary);
+        }
+        .cta-list li::before {
+            content: counter(cta);
+            position: absolute; left: 0;
+            font-family: var(--font-display);
+            font-weight: 900; font-size: var(--h3-size);
+            color: var(--accent);
+        }
+
+        /* ===========================================
+           REVEAL ANIMATIONS
+           =========================================== */
+        .reveal {
+            opacity: 0; transform: translateY(25px);
+            transition: opacity var(--duration-normal) var(--ease-out-expo),
+                        transform var(--duration-normal) var(--ease-out-expo);
+        }
+        .slide.visible .reveal { opacity: 1; transform: translateY(0); }
+        .slide.visible .reveal:nth-child(1) { transition-delay: 0.05s; }
+        .slide.visible .reveal:nth-child(2) { transition-delay: 0.15s; }
+        .slide.visible .reveal:nth-child(3) { transition-delay: 0.25s; }
+        .slide.visible .reveal:nth-child(4) { transition-delay: 0.35s; }
+        .slide.visible .reveal:nth-child(5) { transition-delay: 0.45s; }
+
+        /* Geometric accent — one-time entrance, then static */
+        .geo-circle {
+            position: absolute;
+            top: clamp(-30px, -4vw, -60px);
+            right: clamp(-30px, -4vw, -60px);
+            width: clamp(100px, 16vw, 220px);
+            height: clamp(100px, 16vw, 220px);
+            border: clamp(2px, 0.4vw, 5px) solid var(--accent);
+            border-radius: 50%;
+            z-index: 1; opacity: 0.15;
+            animation: circle-enter 1s var(--ease-out-expo) forwards;
+        }
+        @keyframes circle-enter {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 0.15; }
+        }
+
+        /* ===========================================
+           PROGRESS BAR
+           =========================================== */
+        .progress-bar {
+            position: fixed; top: 0; left: 0;
+            height: 3px; background: var(--accent);
+            z-index: 9999; transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        /* ===========================================
+           NAV DOTS
+           =========================================== */
+        .nav-dots {
+            position: fixed; right: clamp(0.5rem, 1.5vw, 1.5rem);
+            top: 50%; transform: translateY(-50%);
+            display: flex; flex-direction: column;
+            gap: clamp(4px, 0.6vh, 8px); z-index: 9998;
+        }
+        .nav-dot {
+            width: clamp(6px, 0.6vw, 8px); height: clamp(6px, 0.6vw, 8px);
+            border-radius: 50%; background: rgba(0,0,0,0.15);
+            cursor: pointer; transition: all 0.3s ease;
+            border: none; padding: 0;
+        }
+        .nav-dot.active { background: var(--accent); transform: scale(1.4); }
+
+        /* ===========================================
+           EDIT MODE (opt-in)
+           =========================================== */
+        .edit-hotzone {
+            position: fixed; top: 0; left: 0;
+            width: 80px; height: 80px;
+            z-index: 10000; cursor: pointer;
+        }
+        .edit-toggle {
+            position: fixed; top: 12px; left: 12px;
+            background: var(--text-primary); color: #fff;
+            border: none; border-radius: 6px;
+            padding: 6px 12px; font-size: 13px;
+            cursor: pointer; opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            z-index: 10001;
+            font-family: var(--font-body);
+        }
+        .edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+        [contenteditable="true"] { outline: 2px dashed var(--accent); outline-offset: 4px; cursor: text; }
+    </style>
+</head>
+<body>
+
+<!-- Progress bar -->
+<div class="progress-bar" id="progressBar"></div>
+
+<!-- Nav dots (generated by JS) -->
+<nav class="nav-dots" id="navDots"></nav>
+
+<!-- Edit mode toggle -->
+<div class="edit-hotzone" id="editHotzone"></div>
+<button class="edit-toggle" id="editToggle">✏️ Edit</button>
+
+<!-- ===========================================
+     SLIDE 1: TITLE
+     =========================================== -->
+<section class="slide" data-slide="0">
+    <div class="accent-bar"></div>
+    <div class="geo-circle"></div>
+    <div class="slide-content">
+        <div class="label reveal">Internal Knowledge Share</div>
+        <h1 class="reveal">Why Your Agent Gets <span class="accent-text">Dumber</span> Mid-Session</h1>
+        <p class="reveal" style="font-size: var(--body-size); color: var(--text-secondary); max-width: 600px;">Understanding SubAgents — the architectural fix for context overload</p>
+    </div>
+    <div class="slide-number">01 / 11</div>
+    <div class="slide-meta">Data Science Team · 2026</div>
+</section>
+
+<!-- ===========================================
+     SLIDE 2: THE PAIN
+     =========================================== -->
+<section class="slide" data-slide="1">
+    <div class="accent-bar"></div>
+    <div class="slide-content">
+        <div class="label reveal">The Problem</div>
+        <h2 class="reveal">Have you noticed this?</h2>
+        <ul class="bullet-list reveal" style="max-width: 700px;">
+            <li>Agent works great for the first few tasks</li>
+            <li>Then it starts <strong>forgetting earlier instructions</strong></li>
+            <li>Repeats mistakes you already corrected</li>
+            <li>Output quality <strong>degrades</strong> the longer you work</li>
+        </ul>
+        <div class="big-quote reveal">
+            This isn't a bug — it's a fundamental constraint.
+        </div>
+    </div>
+    <div class="slide-number">02 / 11</div>
+    <div class="slide-meta">SubAgents for DS</div>
+</section>
+
+<!-- ===========================================
+     SLIDE 3: ROOT CAUSE — DESK ANALOGY
+     =========================================== -->
+<section class="slide" data-slide="2">
+    <div class="accent-bar"></div>
+    <div class="slide-content">
+        <div class="label reveal">Root Cause</div>
+        <h2 class="reveal">Context is a <span class="accent-text">finite desk</span></h2>
+        <p class="reveal" style="max-width: 650px; margin-bottom: clamp(0.5rem, 1.5vh, 1.5rem);">Your agent's context window is like a work desk with a fixed size. Every tool call, file read, and intermediate result piles on.</p>
+        <div class="diagram reveal">  <span class="muted">Early session:</span>
+  ┌─────────────────────────┐
+  │ 📋 Your task            │  <span class="green">← Clean desk. Focused.</span>
+  │ 📄 One file             │
+  └─────────────────────────┘
+
+  <span class="muted">After 30 minutes:</span>
+  ┌─────────────────────────┐
+  │ 📄📄📄📊📝📄📈📄📄📄📄│  <span class="accent">← Cluttered. Can't find</span>
+  │ 📋📄📄📊📝📄📄📄📝📄📄│  <span class="accent">   what it needs.</span>
+  └─────────────────────────┘</div>
+    </div>
+    <div class="slide-number">03 / 11</div>
+    <div class="slide-meta">SubAgents for DS</div>
+</section>
+
+<!-- ===========================================
+     SLIDE 4: WHAT IS A SUBAGENT — RESTAURANT
+     =========================================== -->
+<section class="slide" data-slide="3">
+    <div class="accent-bar"></div>
+    <div class="slide-content">
+        <div class="label reveal">The Solution</div>
+        <h2 class="reveal">What is a <span class="accent-text">SubAgent</span>?</h2>
+        <div class="two-col reveal">
+            <div>
+                <h3>Without SubAgent</h3>
+                <p style="margin-bottom: clamp(0.3rem, 0.8vh, 0.6rem);">One person runs the whole restaurant:</p>
+                <p style="font-size: var(--small-size); color: var(--text-muted);">Buy groceries → Prep → Cook → Cashier → Pack → Deliver</p>
+                <div class="compare-box" style="margin-top: clamp(0.4rem, 1vh, 0.8rem);">
+                    <p style="font-size: var(--small-size);">Result: chaos, mistakes, burnout</p>
+                </div>
+            </div>
+            <div>
+                <h3>With SubAgents</h3>
+                <p style="margin-bottom: clamp(0.3rem, 0.8vh, 0.6rem);">Hire specialized staff:</p>
+                <p style="font-size: var(--small-size); color: var(--text-muted);">Chef handles cooking. Cashier handles payments. You coordinate.</p>
+                <div class="compare-box clean" style="margin-top: clamp(0.4rem, 1vh, 0.8rem);">
+                    <p style="font-size: var(--small-size);">Result: each person focused, quality stays high</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="slide-number">04 / 11</div>
+    <div class="slide-meta">SubAgents for DS</div>
+</section>
+
+<!-- ===========================================
+     SLIDE 5: HOW SUBAGENTS WORK
+     =========================================== -->
+<section class="slide" data-slide="4">
+    <div class="accent-bar"></div>
+    <div class="slide-content">
+        <div class="label reveal">Architecture</div>
+        <h2 class="reveal">How SubAgents work</h2>
+        <div class="diagram reveal" style="font-size: clamp(0.5rem, 0.85vw, 0.75rem);">  <span class="green">You</span> → <span class="accent">Main Agent</span> <span class="muted">(understands, plans, verifies)</span>
+           │
+           ├──→ <span class="accent">SubAgent 1</span> <span class="muted">(isolated context)</span>
+           │      └─ reads files → analyzes → returns summary
+           │
+           ├──→ <span class="accent">SubAgent 2</span> <span class="muted">(isolated context)</span>
+           │      └─ writes tests → runs them → returns pass/fail
+           │
+           └──→ <span class="accent">SubAgent 3</span> <span class="muted">(isolated context)</span>
+                  └─ searches docs → returns findings</div>
+        <div class="big-quote reveal" style="margin-top: clamp(0.5rem, 1.5vh, 1rem);">
+            SubAgents do NOT share memory with the main agent.<br>
+            <span style="font-size: var(--small-size); font-weight: 500; color: var(--text-muted);">Isolation is the whole point.</span>
+        </div>
+    </div>
+    <div class="slide-number">05 / 11</div>
+    <div class="slide-meta">SubAgents for DS</div>
+</section>
+
+<!-- ===========================================
+     SLIDE 6: WHY IT MATTERS — TWO DESKS
+     =========================================== -->
+<section class="slide" data-slide="5">
+    <div class="accent-bar"></div>
+    <div class="slide-content">
+        <div class="label reveal">The Impact</div>
+        <h2 class="reveal">Two desks beat one <span class="accent-text">cluttered</span> desk</h2>
+        <div class="two-col reveal">
+            <div>
+                <div class="compare-box">
+                    <h3 style="font-size: var(--body-size); margin-bottom: 0.3rem;">Without SubAgent</h3>
+                    <p style="font-size: var(--small-size);">All intermediate context piles up in one place. File reads, API calls, error logs — all on the same desk.</p>
+                    <p style="font-size: var(--small-size); margin-top: 0.3rem;"><strong>Quality degrades over time.</strong></p>
+                </div>
+            </div>
+            <div>
+                <div class="compare-box clean">
+                    <h3 style="font-size: var(--body-size); margin-bottom: 0.3rem;">With SubAgent</h3>
+                    <p style="font-size: var(--small-size);">Main agent only sees clean results. Intermediate noise stays on the SubAgent's desk.</p>
+                    <p style="font-size: var(--small-size); margin-top: 0.3rem;"><strong>Quality stays high throughout.</strong></p>
+                </div>
+            </div>
+        </div>
+        <p class="reveal" style="font-size: var(--small-size); color: var(--text-muted); margin-top: clamp(0.3rem, 1vh, 0.8rem);">Think of it like microservices vs monolith — the same architecture tradeoff applies to AI agents.</p>
+    </div>
+    <div class="slide-number">06 / 11</div>
+    <div class="slide-meta">SubAgents for DS</div>
+</section>
+
+<!-- ===========================================
+     SLIDE 7: DEMO CLIP
+     =========================================== -->
+<section class="slide" data-slide="6">
+    <div class="accent-bar"></div>
+    <div class="slide-content" style="align-items: center; text-align: center;">
+        <div class="label reveal">Live Demo</div>
+        <h2 class="reveal">SubAgent in action</h2>
+        <!-- Replace this div with an actual <video> element when you have the recording -->
+        <div class="video-placeholder reveal">
+            <!-- <video src="demo.mp4" controls></video> -->
+        </div>
+        <p class="reveal" style="font-size: var(--small-size); color: var(--text-muted); margin-top: clamp(0.3rem, 0.8vh, 0.5rem);">Main agent delegates → SubAgent runs in isolation → result comes back clean</p>
+    </div>
+    <div class="slide-number">07 / 11</div>
+    <div class="slide-meta">SubAgents for DS</div>
+</section>
+
+<!-- ===========================================
+     SLIDE 8: REAL EXAMPLE — NEWSLETTER PIPELINE
+     =========================================== -->
+<section class="slide" data-slide="7">
+    <div class="accent-bar"></div>
+    <div class="slide-content">
+        <div class="label reveal">Real-World Example</div>
+        <h2 class="reveal">Newsletter creation <span class="accent-text">pipeline</span></h2>
+        <div class="flow reveal">
+            <div class="flow-box sub">SubAgent 1<br><span style="font-size: clamp(0.5rem, 0.7vw, 0.65rem); font-weight: 400;">Export references<br>from Readwise/Flomo</span></div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-box sub">SubAgent 2<br><span style="font-size: clamp(0.5rem, 0.7vw, 0.65rem); font-weight: 400;">Create outline<br>from references</span></div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-box main">Main Agent<br><span style="font-size: clamp(0.5rem, 0.7vw, 0.65rem); font-weight: 400;">Write article<br>clean context</span></div>
+        </div>
+        <ul class="bullet-list reveal" style="margin-top: clamp(0.5rem, 1.5vh, 1rem); max-width: 650px;">
+            <li>Each SubAgent has its own model, instructions, and context</li>
+            <li>Main agent sees only: folder structure + content + outline</li>
+            <li>Zero noise from API calls, file ops, or error handling</li>
+        </ul>
+    </div>
+    <div class="slide-number">08 / 11</div>
+    <div class="slide-meta">SubAgents for DS</div>
+</section>
+
+<!-- ===========================================
+     SLIDE 9: WHEN TO USE — DECISION CHECKLIST
+     =========================================== -->
+<section class="slide" data-slide="8">
+    <div class="accent-bar"></div>
+    <div class="slide-content">
+        <div class="label reveal">Decision Framework</div>
+        <h2 class="reveal">When to use SubAgents</h2>
+        <div class="two-col reveal">
+            <div>
+                <h3 style="color: var(--green);">Use when</h3>
+                <ul class="check-list">
+                    <li class="yes">Task decomposes into independent pieces</li>
+                    <li class="yes">Intermediate process is noisy/verbose</li>
+                    <li class="yes">Main agent doesn't need every step</li>
+                    <li class="yes">Task could use a cheaper model</li>
+                    <li class="yes">Steps can run in parallel</li>
+                </ul>
+            </div>
+            <div>
+                <h3 style="color: var(--red-soft);">Skip when</h3>
+                <ul class="check-list">
+                    <li class="no">Task is simple (&lt; 3 tool calls)</li>
+                    <li class="no">Need main agent's full context</li>
+                    <li class="no">Tight back-and-forth between steps</li>
+                    <li class="no">Overhead exceeds the benefit</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="slide-number">09 / 11</div>
+    <div class="slide-meta">SubAgents for DS</div>
+</section>
+
+<!-- ===========================================
+     SLIDE 10: GET STARTED
+     =========================================== -->
+<section class="slide" data-slide="9">
+    <div class="accent-bar"></div>
+    <div class="slide-content">
+        <div class="label reveal">Next Steps</div>
+        <h2 class="reveal">Get started <span class="accent-text">today</span></h2>
+        <ol class="cta-list reveal" style="max-width: 650px;">
+            <li><strong>Try it</strong> — Next time you have a multi-step task, ask Claude Code to dispatch a subagent. See the difference.</li>
+            <li><strong>Read the guide</strong> — Full setup instructions, model delegation tips, and advanced patterns on the Confluence page.</li>
+            <li><strong>Think about your workflows</strong> — What repetitive multi-step work could you decompose? Code review, data exploration, test writing?</li>
+        </ol>
+    </div>
+    <div class="slide-number">10 / 11</div>
+    <div class="slide-meta">SubAgents for DS</div>
+</section>
+
+<!-- ===========================================
+     SLIDE 11: RESOURCES / CLOSING
+     =========================================== -->
+<section class="slide" data-slide="10">
+    <div class="accent-bar"></div>
+    <div class="geo-circle" style="opacity: 0.1;"></div>
+    <div class="slide-content">
+        <div class="label reveal">Resources</div>
+        <h2 class="reveal">Deep dive</h2>
+        <ul class="bullet-list reveal" style="max-width: 650px;">
+            <li><strong>Confluence:</strong> SubAgents — What Every DS Should Know (parent + 3 child pages)</li>
+            <li><strong>Setup guide:</strong> Defining SubAgents, model delegation, worktrees</li>
+            <li><strong>Advanced:</strong> Skills vs SubAgent, the 1+1>2 pattern, hybrid techniques</li>
+        </ul>
+        <div class="big-quote reveal" style="margin-top: clamp(0.8rem, 2vh, 1.5rem);">
+            The competition is shifting from "how many tools" to how elegantly you manage context.
+        </div>
+    </div>
+    <div class="slide-number">11 / 11</div>
+    <div class="slide-meta">Data Science Team · 2026</div>
+</section>
+
+<!-- ===========================================
+     JAVASCRIPT CONTROLLER
+     =========================================== -->
+<script>
+    /* === SLIDE PRESENTATION CONTROLLER === */
+    class SlidePresentation {
+        constructor() {
+            this.slides = document.querySelectorAll('.slide');
+            this.currentSlide = 0;
+            this.isScrolling = false;
+            this.setupIntersectionObserver();
+            this.setupKeyboardNav();
+            this.setupTouchNav();
+            this.setupProgressBar();
+            this.setupNavDots();
+            this.setupWheelNav();
+        }
+
+        setupIntersectionObserver() {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                        const idx = Array.from(this.slides).indexOf(entry.target);
+                        if (idx !== -1) {
+                            this.currentSlide = idx;
+                            this.updateProgress();
+                            this.updateNavDots();
+                        }
+                    }
+                });
+            }, { threshold: 0.5 });
+            this.slides.forEach(slide => observer.observe(slide));
+        }
+
+        setupKeyboardNav() {
+            document.addEventListener('keydown', (e) => {
+                if (e.target.getAttribute('contenteditable')) return;
+                if (['ArrowDown', 'ArrowRight', 'Space', 'PageDown'].includes(e.code)) {
+                    e.preventDefault(); this.goToSlide(this.currentSlide + 1);
+                } else if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(e.code)) {
+                    e.preventDefault(); this.goToSlide(this.currentSlide - 1);
+                } else if (e.code === 'Home') {
+                    e.preventDefault(); this.goToSlide(0);
+                } else if (e.code === 'End') {
+                    e.preventDefault(); this.goToSlide(this.slides.length - 1);
+                }
+            });
+        }
+
+        setupTouchNav() {
+            let touchStartY = 0;
+            document.addEventListener('touchstart', (e) => { touchStartY = e.touches[0].clientY; });
+            document.addEventListener('touchend', (e) => {
+                const diff = touchStartY - e.changedTouches[0].clientY;
+                if (Math.abs(diff) > 50) {
+                    diff > 0 ? this.goToSlide(this.currentSlide + 1) : this.goToSlide(this.currentSlide - 1);
+                }
+            });
+        }
+
+        setupWheelNav() {
+            let lastWheel = 0;
+            document.addEventListener('wheel', (e) => {
+                const now = Date.now();
+                if (now - lastWheel < 800) return;
+                lastWheel = now;
+                if (e.deltaY > 30) this.goToSlide(this.currentSlide + 1);
+                else if (e.deltaY < -30) this.goToSlide(this.currentSlide - 1);
+            }, { passive: true });
+        }
+
+        setupProgressBar() {
+            this.progressBar = document.getElementById('progressBar');
+            this.updateProgress();
+        }
+
+        setupNavDots() {
+            const nav = document.getElementById('navDots');
+            this.slides.forEach((_, i) => {
+                const dot = document.createElement('button');
+                dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+                dot.setAttribute('aria-label', `Go to slide ${i + 1}`);
+                dot.addEventListener('click', () => this.goToSlide(i));
+                nav.appendChild(dot);
+            });
+            this.dots = nav.querySelectorAll('.nav-dot');
+        }
+
+        goToSlide(idx) {
+            if (idx < 0 || idx >= this.slides.length) return;
+            this.currentSlide = idx;
+            this.slides[idx].scrollIntoView({ behavior: 'smooth' });
+            this.updateProgress();
+            this.updateNavDots();
+        }
+
+        updateProgress() {
+            const pct = ((this.currentSlide) / (this.slides.length - 1)) * 100;
+            if (this.progressBar) this.progressBar.style.width = pct + '%';
+        }
+
+        updateNavDots() {
+            if (!this.dots) return;
+            this.dots.forEach((d, i) => d.classList.toggle('active', i === this.currentSlide));
+        }
+    }
+
+    /* === INLINE EDITOR === */
+    class InlineEditor {
+        constructor() {
+            this.isActive = false;
+            this.toggle = document.getElementById('editToggle');
+        }
+        toggleEditMode() {
+            this.isActive = !this.isActive;
+            this.toggle.classList.toggle('active', this.isActive);
+            this.toggle.textContent = this.isActive ? '💾 Save' : '✏️ Edit';
+            document.querySelectorAll('h1,h2,h3,p,li,span.accent-text').forEach(el => {
+                el.contentEditable = this.isActive;
+            });
+            if (!this.isActive) {
+                localStorage.setItem('slides-backup', document.documentElement.outerHTML);
+            }
+        }
+    }
+
+    const presentation = new SlidePresentation();
+    const editor = new InlineEditor();
+
+    /* Hotzone hover with delay */
+    const hotzone = document.getElementById('editHotzone');
+    const editToggle = document.getElementById('editToggle');
+    let hideTimeout = null;
+    hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+    hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+    editToggle.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); });
+    editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+    hotzone.addEventListener('click', () => { editor.toggleEditMode(); });
+    editToggle.addEventListener('click', () => { editor.toggleEditMode(); });
+    document.addEventListener('keydown', (e) => {
+        if ((e.key === 'e' || e.key === 'E') && !e.target.getAttribute('contenteditable')) {
+            editor.toggleEditMode();
+        }
+    });
+</script>
+</body>
+</html>

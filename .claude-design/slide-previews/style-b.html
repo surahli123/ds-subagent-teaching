@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Style B: Electric Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+
+  .slide {
+    width: 100vw; height: 100vh; height: 100dvh;
+    overflow: hidden; position: relative;
+    display: flex; flex-direction: column;
+    font-family: 'Manrope', sans-serif;
+  }
+
+  /* Top panel — white */
+  .top-panel {
+    flex: 1;
+    background: #ffffff;
+    display: flex;
+    align-items: flex-end;
+    padding: clamp(2rem, 5vw, 5rem);
+    padding-bottom: clamp(1.5rem, 3vh, 3rem);
+    position: relative;
+  }
+
+  /* Bottom panel — blue */
+  .bottom-panel {
+    flex: 1;
+    background: #4361ee;
+    display: flex;
+    align-items: flex-start;
+    padding: clamp(2rem, 5vw, 5rem);
+    padding-top: clamp(1.5rem, 3vh, 3rem);
+    position: relative;
+  }
+
+  /* Accent bar at the seam */
+  .seam {
+    position: absolute;
+    left: 0; right: 0;
+    top: 50%;
+    height: clamp(3px, 0.4vw, 5px);
+    background: #0a0a0a;
+    z-index: 2;
+    transform: translateY(-50%);
+  }
+
+  h1 {
+    font-size: clamp(2.2rem, 6vw, 5.5rem);
+    font-weight: 800;
+    color: #0a0a0a;
+    line-height: 1.0;
+    letter-spacing: -0.03em;
+  }
+
+  .subtitle-area {
+    max-width: 60%;
+  }
+
+  .subtitle {
+    font-size: clamp(0.9rem, 1.6vw, 1.3rem);
+    color: rgba(255,255,255,0.85);
+    font-weight: 400;
+    line-height: 1.6;
+    margin-bottom: clamp(0.5rem, 1.5vh, 1rem);
+  }
+
+  .tag {
+    display: inline-block;
+    padding: clamp(0.25rem, 0.5vh, 0.4rem) clamp(0.6rem, 1.2vw, 1rem);
+    border: 1.5px solid rgba(255,255,255,0.5);
+    border-radius: 100px;
+    font-size: clamp(0.55rem, 0.8vw, 0.75rem);
+    color: rgba(255,255,255,0.7);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* Corner marks */
+  .mark-tl, .mark-br {
+    position: absolute;
+    font-size: clamp(0.5rem, 0.8vw, 0.7rem);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+  .mark-tl {
+    top: clamp(1rem, 2vh, 2rem);
+    left: clamp(2rem, 5vw, 5rem);
+    color: #aaa;
+  }
+  .mark-br {
+    bottom: clamp(1rem, 2vh, 2rem);
+    right: clamp(2rem, 5vw, 5rem);
+    color: rgba(255,255,255,0.5);
+  }
+
+  /* Animations */
+  .top-panel { animation: reveal-down 0.7s ease-out; }
+  .bottom-panel { animation: reveal-up 0.7s ease-out 0.1s both; }
+
+  @keyframes reveal-down {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes reveal-up {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.2s !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="slide">
+  <div class="seam"></div>
+  <div class="top-panel">
+    <div class="mark-tl">Data Science &bull; 2026</div>
+    <h1>Why Your Agent<br>Gets Dumber<br>Mid-Session</h1>
+  </div>
+  <div class="bottom-panel">
+    <div class="subtitle-area">
+      <p class="subtitle">Understanding SubAgents — the architectural fix for context overload</p>
+      <span class="tag">Internal Knowledge Share</span>
+    </div>
+    <div class="mark-br">SubAgents for DS</div>
+  </div>
+</div>
+</body>
+</html>

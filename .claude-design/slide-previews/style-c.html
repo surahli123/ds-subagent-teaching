@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Style C: Paper & Ink</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+
+  .slide {
+    width: 100vw; height: 100vh; height: 100dvh;
+    overflow: hidden; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Source Serif 4', serif;
+    background: #faf9f7;
+  }
+
+  /* Subtle paper texture */
+  .slide::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23000000' fill-opacity='0.015'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    z-index: 0;
+  }
+
+  .content {
+    position: relative; z-index: 1;
+    text-align: center;
+    max-width: min(75vw, 700px);
+    padding: clamp(2rem, 5vw, 5rem);
+  }
+
+  /* Decorative horizontal rule */
+  .rule {
+    width: clamp(40px, 8vw, 80px);
+    height: 2px;
+    background: #c41e3a;
+    margin: 0 auto clamp(1rem, 2.5vh, 2rem);
+    animation: rule-grow 0.8s ease-out;
+  }
+
+  @keyframes rule-grow {
+    from { width: 0; }
+    to { width: clamp(40px, 8vw, 80px); }
+  }
+
+  .label {
+    font-family: 'Source Serif 4', serif;
+    font-size: clamp(0.6rem, 1vw, 0.85rem);
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: #c41e3a;
+    margin-bottom: clamp(1rem, 2vh, 2rem);
+    font-weight: 600;
+  }
+
+  h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2.2rem, 6vw, 5rem);
+    font-weight: 700;
+    color: #1a1a1a;
+    line-height: 1.1;
+    margin-bottom: clamp(0.75rem, 2vh, 1.5rem);
+  }
+
+  h1 em {
+    font-style: italic;
+    font-weight: 400;
+    color: #c41e3a;
+  }
+
+  .subtitle {
+    font-size: clamp(0.85rem, 1.5vw, 1.15rem);
+    color: #666;
+    font-weight: 400;
+    line-height: 1.7;
+    font-style: italic;
+  }
+
+  /* Drop cap decorative element */
+  .drop-cap {
+    position: absolute;
+    top: clamp(1.5rem, 3vh, 3rem);
+    left: clamp(2rem, 5vw, 5rem);
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(4rem, 10vw, 10rem);
+    font-weight: 700;
+    color: rgba(196, 30, 58, 0.06);
+    line-height: 1;
+    z-index: 0;
+    animation: fade-in 1.2s ease-out;
+  }
+
+  /* Bottom meta */
+  .meta {
+    position: absolute;
+    bottom: clamp(1.5rem, 3vh, 3rem);
+    left: 0; right: 0;
+    text-align: center;
+    font-size: clamp(0.55rem, 0.8vw, 0.7rem);
+    color: #bbb;
+    letter-spacing: 0.1em;
+    z-index: 1;
+  }
+
+  /* Animations */
+  .content { animation: fade-in 1s ease-out; }
+
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(15px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.2s !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="slide">
+  <div class="drop-cap">S</div>
+  <div class="content">
+    <div class="label">Data Science &middot; Knowledge Share</div>
+    <div class="rule"></div>
+    <h1>Why Your Agent Gets <em>Dumber</em> Mid-Session</h1>
+    <p class="subtitle">Understanding SubAgents — the architectural fix for context overload</p>
+  </div>
+  <div class="meta">Data Science Team &bull; 2026</div>
+</div>
+</body>
+</html>
